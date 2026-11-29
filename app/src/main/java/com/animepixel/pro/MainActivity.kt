@@ -2,6 +2,7 @@ package com.animepixel.pro
 import androidx.compose.animation.core.*
 
 import android.app.WallpaperManager
+import android.media.MediaMetadataRetriever
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -26,6 +27,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -252,10 +254,17 @@ private fun AnimePixelApp() {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Surface).clickable(onClick = onClick).border(1.dp, Color(0xFF2B223C), RoundedCornerShape(18.dp))) {
         Box(Modifier.fillMaxWidth().height(190.dp).background(Brush.linearGradient(w.colors))) {
             if (w.posterRes != null) {
-                Image(painterResource(w.posterRes), contentDescription = w.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            } else {
-                WallpaperArt(w)
-            }
+    Image(
+        painterResource(w.posterRes),
+        contentDescription = w.title,
+        modifier = Modifier.fillMaxSize(),
+        contentScale = ContentScale.Crop
+    )
+} else if (w.videoRes != null) {
+    VideoThumbnail(w.videoRes)
+} else {
+    WallpaperArt(w)
+}
             Text(w.tag, Modifier.align(Alignment.TopStart).padding(9.dp).clip(RoundedCornerShape(7.dp)).background(if (w.videoRes != null) Purple.copy(alpha = .9f) else Color.Black.copy(alpha = .45f)).padding(horizontal = 8.dp, vertical = 4.dp), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             if (w.videoRes != null) Icon(Icons.Default.PlayCircleFilled, null, Modifier.align(Alignment.Center).size(42.dp), tint = Color.White.copy(alpha = .92f))
             IconButton(onClick = onFavorite, modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).size(34.dp).background(Color.Black.copy(alpha = .4f), CircleShape)) { Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = if (favorite) Pink else Color.White, modifier = Modifier.size(18.dp)) }
@@ -263,7 +272,51 @@ private fun AnimePixelApp() {
         }
         Column(Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
             Text(w.title, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (w.videoRes != null) "ANIMATED VIDEO • TAP TO PLAY" else w.category.uppercase(), color = TextMuted, fontSize = 9.sp, letterSpacing = 1.sp)
+            Text(if (w.videoRes != null) "GIF WALLPAPER • TAP TO PREVIEW" else w.category.uppercase(), color = TextMuted, fontSize = 9.sp, letterSpacing = 1.sp)
+        }
+    }
+}
+
+@Composable
+private fun VideoThumbnail(videoRes: Int) {
+    val context = LocalContext.current
+    val bitmap = remember(videoRes) {
+        val retriever = MediaMetadataRetriever()
+        try {
+            context.resources.openRawResourceFd(videoRes).use { afd ->
+                retriever.setDataSource(
+                    afd.fileDescriptor,
+                    afd.startOffset,
+                    afd.length
+                )
+            }
+            retriever.getFrameAtTime(
+                0,
+                MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+            )
+        } catch (_: Exception) {
+            null
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = "Animated wallpaper thumbnail",
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
+    } else {
+        Box(
+            Modifier.fillMaxSize().background(Color.Black),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("Preview unavailable", color = Color.White, fontSize = 11.sp)
         }
     }
 }
@@ -309,7 +362,7 @@ private fun AnimePixelApp() {
             }
             Spacer(Modifier.height(12.dp))
             Text(if (w.videoRes != null) "${w.category}  •  LOOPING VIDEO PREVIEW" else "${w.category}  •  ${w.tag}", color = TextMuted)
-            Text(if (w.videoRes != null) "Your uploaded wolf animation is playing in a silent loop. Tap Close to stop playback." else "Preview artwork is a design placeholder. Connect a licensed wallpaper source to serve real downloadable 4K images.", color = TextMuted, fontSize = 12.sp)
+            Text(if (w.videoRes != null) "This animated wallpaper is playing in a silent loop. Tap Close to stop the preview." else "Preview artwork is a design placeholder. Connect a licensed wallpaper source to serve real downloadable 4K images.", color = TextMuted, fontSize = 12.sp)
         }
     }, confirmButton = {
         Column(horizontalAlignment = Alignment.End) {
